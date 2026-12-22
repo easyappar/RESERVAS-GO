@@ -11,10 +11,12 @@
   body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   main { max-width: 560px; margin: 0 auto; padding: 24px 16px 48px; }
   h1 { font-size: 1.6rem; margin: 0 0 4px; line-height: 1.2; }
-  h2 { font-size: 1.1rem; margin: 0 0 10px; text-transform: capitalize; }
+  h2 { font-size: 1.1rem; margin: 0 0 10px; }
+  .cap::first-letter { text-transform: uppercase; }
   p { margin: 0 0 12px; }
   .muted { color: var(--muted); }
-  .dia { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 14px 0; }
+  .dia, .tarjeta { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 14px 0; }
+  .tarjeta { padding: 18px; }
   .turnos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
   .turno { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 10px;
            border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; cursor: pointer; }
@@ -27,14 +29,15 @@
   input { display: block; width: 100%; margin-top: 6px; padding: 12px; font: inherit; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); }
   input:focus { outline: 2px solid var(--acc); outline-offset: 1px; }
   .principal { display: block; width: 100%; margin-top: 18px; padding: 14px; border: 0; border-radius: 10px; background: var(--acc); color: var(--acc-fg); font: 600 1rem system-ui, sans-serif; cursor: pointer; text-align: center; text-decoration: none; }
-  .principal:disabled { opacity: .6; }
+  .principal:disabled, .chico:disabled { opacity: .6; }
   .secundario { display: block; width: 100%; margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--fg); font: inherit; cursor: pointer; text-align: center; text-decoration: none; }
   .wa { background: #25d366; color: #0b2e17; }
   .volver, .link { background: none; border: 0; padding: 0; color: var(--acc); font: inherit; cursor: pointer; }
-  .volver { margin-bottom: 12px; }
+  .volver { margin-bottom: 4px; }
   .error { color: var(--err); min-height: 1.5em; margin: 10px 0 0; }
-  .tarjeta { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
-  .codigo { font: 700 1.6rem ui-monospace, Consolas, monospace; letter-spacing: .12em; }
+  .mio { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .mio:first-of-type { border-top: 0; }
+  .chico { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--err); background: none; color: var(--err); font: inherit; cursor: pointer; white-space: nowrap; }
   footer { margin-top: 28px; text-align: center; }
 </style>
 </head>
@@ -42,19 +45,24 @@
 <main>
   <header>
     <h1>Reservá tu turno de <span id="act">GO</span></h1>
-    <p class="muted">Elegí el día y el horario. Es gratis.</p>
+    <p class="muted">Elegí el día y el horario. Es gratis. Máximo 2 turnos por persona.</p>
   </header>
 
   <p id="cargando" class="muted">Cargando horarios…</p>
 
-  <section id="vista-horarios" hidden></section>
+  <section id="vista-horarios" hidden>
+    <div id="mis-arriba"></div>
+    <div id="lista"></div>
+  </section>
 
   <section id="vista-form" hidden>
     <button class="volver" type="button" data-ir="horarios">‹ Volver a los horarios</button>
     <div class="tarjeta">
-      <h2 id="form-titulo"></h2>
+      <h2 id="form-titulo" class="cap"></h2>
       <label for="nombre">Nombre y apellido</label>
       <input id="nombre" autocomplete="name" maxlength="80">
+      <label for="dni">DNI</label>
+      <input id="dni" inputmode="numeric" maxlength="11" placeholder="Solo números">
       <label for="celular">Celular (con código de área)</label>
       <input id="celular" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="351 1234567">
       <p id="form-error" class="error" role="alert"></p>
@@ -65,56 +73,68 @@
   <section id="vista-ok" hidden>
     <div class="tarjeta">
       <h2 id="ok-titulo"></h2>
-      <p id="ok-detalle"></p>
-      <p class="muted">Tu código para cancelar:</p>
-      <p class="codigo" id="ok-codigo"></p>
-      <p class="muted">Sacale una captura a esta pantalla.</p>
+      <p id="ok-detalle" class="cap"></p>
+      <p class="muted">Si no podés venir, cancelalo desde esta misma página así le dejás el lugar a otro.</p>
       <a id="ok-wa" class="principal wa" target="_blank" rel="noopener" hidden>Avisar por WhatsApp</a>
-      <button class="secundario" type="button" id="btn-otro">Reservar otro turno</button>
+      <button class="secundario" type="button" id="btn-otro">Volver a los horarios</button>
     </div>
   </section>
 
-  <section id="vista-cancelar" hidden>
+  <section id="vista-mis" hidden>
     <button class="volver" type="button" data-ir="horarios">‹ Volver a los horarios</button>
     <div class="tarjeta">
-      <h2>Cancelar una reserva</h2>
-      <label for="c-codigo">Código de la reserva</label>
-      <input id="c-codigo" maxlength="10" autocapitalize="characters">
-      <label for="c-celular">Celular con el que reservaste</label>
-      <input id="c-celular" inputmode="tel" maxlength="20">
-      <p id="c-error" class="error" role="alert"></p>
-      <button id="btn-cancelar" class="principal" type="button">Cancelar reserva</button>
+      <h2>Mis turnos</h2>
+      <div id="mis-form">
+        <p class="muted">Poné el DNI y el celular con los que reservaste.</p>
+        <label for="m-dni">DNI</label>
+        <input id="m-dni" inputmode="numeric" maxlength="11">
+        <label for="m-celular">Celular</label>
+        <input id="m-celular" inputmode="tel" maxlength="20">
+        <p id="m-error" class="error" role="alert"></p>
+        <button id="btn-buscar" class="principal" type="button">Ver mis turnos</button>
+      </div>
+      <div id="mis-lista"></div>
     </div>
   </section>
 
-  <footer id="pie" hidden><button class="link" type="button" data-ir="cancelar">¿Necesitás cancelar una reserva?</button></footer>
+  <footer id="pie" hidden><button class="link" type="button" id="btn-mis">Ver o cancelar mis turnos</button></footer>
 </main>
 
 <script>
   var API = "https://script.google.com/macros/s/AKfycby7kDvr9P6upxjG3asKS6KtazZ6pXEz8DNh9GR04__fVXHNq6rQudPZYe4IqWA_YXY/exec";
-  // Reemplaza google.script.run: llama al Apps Script sin cookies (anda con cualquier cuenta o sin cuenta)
+  var datos = null, elegido = null;
+  var DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  var $ = function (id) { return document.getElementById(id); };
+
+  // Llama al Apps Script sin cookies: anda con cualquier cuenta de Google o sin cuenta
   function api(accion, d, ok, mal) {
     var url = API + "?accion=" + accion + (d ? "&d=" + encodeURIComponent(JSON.stringify(d)) : "") + "&t=" + Date.now();
-    var intentos = 0;
+    var intentos = 0, reintenta = accion === 'horarios' || accion === 'misturnos';
     (function ir() {
       fetch(url, { credentials: "omit", redirect: "follow" })
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
         .then(ok)
-        .catch(function (e) { if (accion === "horarios" && ++intentos < 3) setTimeout(ir, 1500); else mal(e); });
+        .catch(function (e) { if (reintenta && ++intentos < 3) setTimeout(ir, 1500); else mal(e); });
     })();
   }
-  var datos = null, elegido = null;
-  var DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-  var $ = function (id) { return document.getElementById(id); };
+
+  function leer(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function guardar(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function dispositivo() {
+    var id = leer('rg-disp');
+    if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); guardar('rg-disp', id); }
+    return id;
+  }
 
   function fechaLinda(f) {
     var p = f.split('-').map(Number);
     return DIAS[new Date(p[0], p[1] - 1, p[2]).getDay()] + ' ' + p[2] + '/' + p[1];
   }
   function horaLinda(h) { return h.replace(/^0/, ''); }
+  function turnoLindo(t) { return fechaLinda(t.fecha) + ' de ' + horaLinda(t.hora) + ' a ' + horaLinda(t.fin); }
 
   function mostrar(v) {
-    ['horarios', 'form', 'ok', 'cancelar'].forEach(function (x) { $('vista-' + x).hidden = x !== v; });
+    ['horarios', 'form', 'ok', 'mis'].forEach(function (x) { $('vista-' + x).hidden = x !== v; });
     $('pie').hidden = v !== 'horarios';
     window.scrollTo(0, 0);
   }
@@ -123,12 +143,12 @@
     $('cargando').hidden = false;
     $('cargando').textContent = 'Cargando horarios…';
     api('horarios', null,
-      function (r) { datos = r; $('cargando').hidden = true; $('act').textContent = r.actividad; pintar(); mostrar('horarios'); },
+      function (r) { datos = r; $('cargando').hidden = true; $('act').textContent = r.actividad; pintar(); mostrar('horarios'); misArriba(); },
       function () { $('cargando').textContent = 'No se pudieron cargar los horarios. Revisá tu conexión y recargá la página.'; });
   }
 
   function pintar() {
-    var cont = $('vista-horarios');
+    var cont = $('lista');
     cont.innerHTML = '';
     if (!datos.dias.length) {
       var p = document.createElement('p'); p.className = 'muted'; p.textContent = 'No hay turnos disponibles por ahora.';
@@ -136,7 +156,7 @@
     }
     datos.dias.forEach(function (dia) {
       var sec = document.createElement('div'); sec.className = 'dia';
-      var h = document.createElement('h2'); h.textContent = fechaLinda(dia.fecha); sec.appendChild(h);
+      var h = document.createElement('h2'); h.className = 'cap'; h.textContent = fechaLinda(dia.fecha); sec.appendChild(h);
       var grid = document.createElement('div'); grid.className = 'turnos';
       dia.turnos.forEach(function (t) {
         var b = document.createElement('button'); b.type = 'button'; b.className = 'turno' + (t.libres > 0 && t.libres <= 2 ? ' pocos' : '');
@@ -154,23 +174,21 @@
 
   function elegir(fecha, t) {
     elegido = { fecha: fecha, hora: t.hora, fin: t.fin };
-    $('form-titulo').textContent = datos.actividad + ' · ' + fechaLinda(fecha) + ' · ' + horaLinda(t.hora) + ' a ' + horaLinda(t.fin);
+    $('form-titulo').textContent = datos.actividad + ' · ' + turnoLindo(elegido);
     $('form-error').textContent = '';
-    try {
-      $('nombre').value = $('nombre').value || localStorage.getItem('rg-nombre') || '';
-      $('celular').value = $('celular').value || localStorage.getItem('rg-celular') || '';
-    } catch (e) {}
+    $('nombre').value = $('nombre').value || leer('rg-nombre');
+    $('dni').value = $('dni').value || leer('rg-dni');
+    $('celular').value = $('celular').value || leer('rg-celular');
     mostrar('form');
-    $('nombre').focus();
   }
 
   $('btn-reservar').onclick = function () {
-    var nombre = $('nombre').value.trim(), celular = $('celular').value.trim(), btn = this;
-    if (nombre.length < 3) { $('form-error').textContent = 'Escribí tu nombre y apellido.'; return; }
+    var nombre = $('nombre').value.trim(), dni = $('dni').value.replace(/\D/g, ''), celular = $('celular').value.trim(), btn = this;
+    if (nombre.split(/\s+/).length < 2) { $('form-error').textContent = 'Escribí tu nombre y apellido.'; return; }
+    if (dni.length < 6 || dni.length > 9) { $('form-error').textContent = 'Escribí tu DNI, solo los números.'; return; }
     if (celular.replace(/\D/g, '').length < 8) { $('form-error').textContent = 'Revisá el celular: código de área y número.'; return; }
-    try { localStorage.setItem('rg-nombre', nombre); localStorage.setItem('rg-celular', celular); } catch (e) {}
     btn.disabled = true; btn.textContent = 'Reservando…'; $('form-error').textContent = '';
-    api('reservar', { fecha: elegido.fecha, hora: elegido.hora, nombre: nombre, celular: celular },
+    api('reservar', { fecha: elegido.fecha, hora: elegido.hora, nombre: nombre, dni: dni, celular: celular, dispositivo: dispositivo() },
       function (r) {
         btn.disabled = false; btn.textContent = 'Confirmar reserva';
         if (!r.ok) {
@@ -178,6 +196,7 @@
           if (r.recargar) api('horarios', null, function (d) { datos = d; pintar(); }, function () {});
           return;
         }
+        guardar('rg-nombre', nombre); guardar('rg-dni', dni); guardar('rg-celular', celular);
         exito(r);
       },
       function () {
@@ -187,13 +206,11 @@
   };
 
   function exito(r) {
-    var turno = r.actividad + ' el ' + fechaLinda(r.fecha) + ' de ' + horaLinda(r.hora) + ' a ' + horaLinda(r.fin);
+    var turno = r.actividad + ' el ' + turnoLindo(r);
     $('ok-titulo').textContent = '¡Listo, ' + r.nombre.split(' ')[0] + '! Tenés tu lugar.';
-    $('ok-detalle').textContent = 'Turno: ' + turno + '.';
-    $('ok-codigo').textContent = r.codigo;
+    $('ok-detalle').textContent = turno + '.';
     if (datos.whatsapp) {
-      $('ok-wa').href = 'https://wa.me/' + datos.whatsapp + '?text=' +
-        encodeURIComponent('Hola! Reservé ' + turno + '. Soy ' + r.nombre + '. Código ' + r.codigo + '.');
+      $('ok-wa').href = 'https://wa.me/' + datos.whatsapp + '?text=' + encodeURIComponent('Hola! Reservé ' + turno + '. Soy ' + r.nombre + '.');
       $('ok-wa').hidden = false;
     }
     mostrar('ok');
@@ -201,20 +218,62 @@
 
   $('btn-otro').onclick = cargar;
 
-  $('btn-cancelar').onclick = function () {
-    var codigo = $('c-codigo').value.trim(), celular = $('c-celular').value.trim(), btn = this;
-    if (!codigo || !celular) { $('c-error').textContent = 'Completá el código y el celular.'; return; }
-    if (!confirm('¿Seguro que querés cancelar la reserva?')) return;
-    btn.disabled = true; $('c-error').textContent = '';
-    api('cancelar', { codigo: codigo, celular: celular },
-      function (r) {
-        btn.disabled = false;
-        if (!r.ok) { $('c-error').textContent = r.error; return; }
-        alert('Listo, cancelaste ' + r.actividad + ' del ' + fechaLinda(r.fecha) + ' a las ' + horaLinda(r.hora) + '. ¡Gracias por avisar!');
-        $('c-codigo').value = ''; cargar();
-      },
-      function () { btn.disabled = false; $('c-error').textContent = 'No se pudo cancelar. Probá de nuevo.'; });
+  /* ----- Mis turnos y cancelar ----- */
+
+  // Si ya reservó desde este celu, arriba de los horarios aparecen sus turnos
+  function misArriba() {
+    var dni = leer('rg-dni'), celular = leer('rg-celular'), cont = $('mis-arriba');
+    cont.innerHTML = '';
+    if (!dni || !celular) return;
+    api('misturnos', { dni: dni, celular: celular }, function (r) {
+      if (!r.ok || !r.turnos.length) return;
+      var box = document.createElement('div'); box.className = 'tarjeta';
+      var h = document.createElement('h2'); h.textContent = 'Tus turnos'; box.appendChild(h);
+      pintarMios(box, r.turnos, dni, celular, misArriba);
+      cont.appendChild(box);
+    }, function () {});
+  }
+
+  function pintarMios(box, turnos, dni, celular, alTerminar) {
+    turnos.forEach(function (t) {
+      var fila = document.createElement('div'); fila.className = 'mio';
+      var s = document.createElement('span'); s.className = 'cap'; s.textContent = t.actividad + ' · ' + turnoLindo(t);
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'chico'; b.textContent = 'Cancelar';
+      b.onclick = function () {
+        if (!confirm('¿Cancelar ' + t.actividad + ' del ' + turnoLindo(t) + '?')) return;
+        b.disabled = true; b.textContent = 'Cancelando…';
+        api('cancelar', { codigo: t.codigo, dni: dni, celular: celular }, function (r) {
+          if (!r.ok) { alert(r.error); b.disabled = false; b.textContent = 'Cancelar'; return; }
+          alert('Listo, cancelaste el turno. ¡Gracias por avisar!');
+          api('horarios', null, function (d) { datos = d; pintar(); }, function () {});
+          alTerminar();
+        }, function () { alert('No se pudo cancelar. Probá de nuevo.'); b.disabled = false; b.textContent = 'Cancelar'; });
+      };
+      fila.appendChild(s); fila.appendChild(b); box.appendChild(fila);
+    });
+  }
+
+  $('btn-mis').onclick = function () {
+    $('m-dni').value = $('m-dni').value || leer('rg-dni');
+    $('m-celular').value = $('m-celular').value || leer('rg-celular');
+    $('m-error').textContent = '';
+    $('mis-lista').innerHTML = '';
+    mostrar('mis');
   };
+
+  $('btn-buscar').onclick = function () { buscarMios(); };
+  function buscarMios() {
+    var dni = $('m-dni').value.replace(/\D/g, ''), celular = $('m-celular').value.replace(/\D/g, ''), btn = $('btn-buscar');
+    if (dni.length < 6 || celular.length < 8) { $('m-error').textContent = 'Escribí tu DNI y tu celular.'; return; }
+    btn.disabled = true; $('m-error').textContent = '';
+    api('misturnos', { dni: dni, celular: celular }, function (r) {
+      btn.disabled = false;
+      var cont = $('mis-lista'); cont.innerHTML = '';
+      if (!r.ok) { $('m-error').textContent = r.error; return; }
+      if (!r.turnos.length) { $('m-error').textContent = 'No tenés turnos reservados con esos datos.'; return; }
+      pintarMios(cont, r.turnos, dni, celular, function () { buscarMios(); misArriba(); });
+    }, function () { btn.disabled = false; $('m-error').textContent = 'No se pudo consultar. Probá de nuevo.'; });
+  }
 
   document.querySelectorAll('[data-ir]').forEach(function (b) {
     b.onclick = function () { mostrar(b.getAttribute('data-ir')); };
